@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Ultimate Shooting Game</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Arial, sans-serif;
+      color: #fff;
+      touch-action: none;
+    }
+    #game {
+      width: 320px;
+      height: 480px;
+      background: linear-gradient(#020617, #0f172a);
+      border: 2px solid #38bdf8;
+      position: relative;
+      overflow: hidden;
+    }
+    #player {
+      width: 40px;
+      height: 40px;
+      background: #22c55e;
+      position: absolute;
+      bottom: 10px;
+      left: 140px;
+      border-radius: 8px;
+    }
+    .bullet {
+      width: 6px;
+      height: 14px;
+      background: #facc15;
+      position: absolute;
+      border-radius: 3px;
+    }
+    .enemy {
+      width: 35px;
+      height: 35px;
+      background: #ef4444;
+      position: absolute;
+      top: 0;
+      border-radius: 8px;
+    }
+    .boss {
+      width: 80px;
+      height: 40px;
+      background: purple;
+      position: absolute;
+      top: 0;
+      border-radius: 10px;
+    }
+    #hud {
+      position: absolute;
+      top: 6px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 6px;
+      font-size: 14px;
+    }
+    #gameOver {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      background: #38bdf8;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="hud">
+      <div id="score">Score: 0</div>
+      <div id="level">Lv: 1</div>
+      <div id="lives">❤ 3</div>
+    </div>
+    <div id="player"></div>
+    <div id="gameOver">
+      <h2>Game Over</h2>
+      <p id="high">High Score: 0</p>
+      <button onclick="restart()">Restart</button>
+    </div>
+  </div>
+
+  <audio id="shootSound" src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="></audio>
+
+  <script>
+    const game = document.getElementById('game');
+    const player = document.getElementById('player');
+    const scoreText = document.getElementById('score');
+    const livesText = document.getElementById('lives');
+    const levelText = document.getElementById('level');
+    const highText = document.getElementById('high');
+    const gameOverBox = document.getElementById('gameOver');
+    const shootSound = document.getElementById('shootSound');
+
+    let score = 0, lives = 3, level = 1;
+    let bullets = [], enemies = [];
+    let enemySpeed = 2;
+    let boss = null, bossHp = 0;
+
+    let highScore = localStorage.getItem('highScore') || 0;
+
+    function vibrate(){ if(navigator.vibrate) navigator.vibrate(40); }
+
+    function shoot(){
+      const b = document.createElement('div');
+      b.className = 'bullet';
+      b.style.left = (player.offsetLeft + 17) + 'px';
+      b.style.bottom = '50px';
+      game.appendChild(b);
+      bullets.push(b);
+      shootSound.play().catch(()=>{});
+      vibrate();
+    }
+
+    function createEnemy(){
+      if(boss) return;
+      const e = document.createElement('div');
+      e.className = 'enemy';
+      e.style.left = Math.random() * (game.clientWidth - 35) + 'px';
+      e.style.top = '0px';
+      game.appendChild(e);
+      enemies.push(e);
+    }
+
+    function createBoss(){
+      boss = document.createElement('div');
+      boss.className = 'boss';
+      boss.style.left = '120px';
+      boss.style.top = '0px';
+      bossHp = 20;
+      game.appendChild(boss);
+    }
+
+    function update(){
+      bullets.forEach((b,i)=>{
+        b.style.bottom = (parseInt(b.style.bottom)+10)+'px';
+        if(parseInt(b.style.bottom)>game.clientHeight){ b.remove(); bullets.splice(i,1); }
+      });
+
+      enemies.forEach((e,i)=>{
+        e.style.top = (parseInt(e.style.top)+enemySpeed)+'px';
+        if(parseInt(e.style.top)>game.clientHeight){ e.remove(); enemies.splice(i,1); lives--; livesText.textContent='❤ '+lives; if(lives<=0) endGame(); }
+      });
+
+      if(boss){
+        boss.style.top = (parseInt(boss.style.top)+1)+'px';
+        if(parseInt(boss.style.top)>120) boss.style.top='120px';
+      }
+
+      bullets.forEach((b,bi)=>{
+        enemies.forEach((e,ei)=>{
+          if(b.getBoundingClientRect().left<e.getBoundingClientRect().right && b.getBoundingClientRect().right>e.getBoundingClientRect().left && b.getBoundingClientRect().top<e.getBoundingClientRect().bottom && b.getBoundingClientRect().bottom>e.getBoundingClientRect().top){
+            b.remove(); e.remove(); bullets.splice(bi,1); enemies.splice(ei,1);
+            score++; scoreText.textContent='Score: '+score;
+            if(score%10===0){ level++; enemySpeed++; levelText.textContent='Lv: '+level; if(level%3===0) createBoss(); }
+          }
+        });
+        if(boss){
+          const br=b.getBoundingClientRect(), er=boss.getBoundingClientRect();
+          if(br.left<er.right && br.right>er.left && br.top<er.bottom && br.bottom>er.top){
+            b.remove(); bullets.splice(bi,1); bossHp--; if(bossHp<=0){ boss.remove(); boss=null; score+=5; scoreText.textContent='Score: '+score; }
+          }
+        }
+      });
+      requestAnimationFrame(update);
+    }
+
+    function endGame(){
+      if(score>highScore){ highScore=score; localStorage.setItem('highScore',highScore); }
+      highText.textContent='High Score: '+highScore;
+      gameOverBox.style.display='flex';
+    }
+
+    function restart(){ location.reload(); }
+
+    // Swipe to move player
+    let startX=null;
+    game.addEventListener('touchstart',e=>{ startX=e.touches[0].clientX; shoot(); e.preventDefault(); },{passive:false});
+    game.addEventListener('touchmove',e=>{
+      if(startX===null) return;
+      let dx=e.touches[0].clientX-startX;
+      player.style.left=Math.min(Math.max(player.offsetLeft+dx,0),game.clientWidth-40)+'px';
+      startX=e.touches[0].clientX;
+      e.preventDefault();
+    },{passive:false});
+
+    game.addEventListener('click',shoot);
+    setInterval(createEnemy,1200);
+    update();
+  </script>
+</body>
+</html>
+
